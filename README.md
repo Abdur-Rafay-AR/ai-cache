@@ -6,12 +6,12 @@ Save time, tokens, and API costs by caching LLM responses locally. One line to e
 
 ## Features
 
-- ✅ **One-line activation** - `ai_cache.enable()`
-- ✅ **Multi-provider support** - OpenAI, Anthropic, Gemini
-- ✅ **Local SQLite storage** - All data stays on your machine
-- ✅ **Zero dependencies** - Only Python standard library
-- ✅ **Cache expiration** - Optional TTL support
-- ✅ **Cache statistics** - Monitor hits and savings
+-  **One-line activation** - `ai_cache.enable()`
+-  **Multi-provider support** - OpenAI, Anthropic, Gemini
+-  **Local SQLite storage** - All data stays on your machine
+-  **Zero dependencies** - Only Python standard library
+-  **Cache expiration** - Optional TTL support
+-  **Cache statistics** - Monitor hits and savings
 
 ## Installation
 
