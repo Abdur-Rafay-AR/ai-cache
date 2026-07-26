@@ -100,6 +100,30 @@ class CacheBackend(ABC):
     def close(self) -> None:
         """Release resources. Safe to call more than once."""
 
+    # ---------------------------------------------------------------- semantic
+
+    def iter_embeddings(
+        self, namespace: str, provider: str, model: str, limit: int
+    ) -> Iterator[CacheEntry]:
+        """Candidate entries for semantic search, most recently used first.
+
+        Restricted to the same provider *and* model: a stored answer from one
+        model is not a valid substitute for another, however similar the
+        prompts are.
+
+        This generic implementation filters in Python so every backend supports
+        semantic matching. Backends that can push the filter down to storage
+        (SQLite does) should override it -- otherwise a large cache pays to
+        deserialize entries it will immediately discard.
+        """
+        candidates = [
+            entry
+            for entry in self.iter_entries(namespace=namespace, provider=provider, model=model)
+            if entry.embedding is not None
+        ]
+        candidates.sort(key=lambda e: e.accessed_at, reverse=True)
+        return iter(candidates[:limit])
+
     # ------------------------------------------------------------- convenience
 
     def stats(self) -> Dict[str, Any]:

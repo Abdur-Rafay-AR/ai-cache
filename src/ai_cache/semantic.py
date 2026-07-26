@@ -25,6 +25,7 @@ local sentence-transformers embedder.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import threading
@@ -64,6 +65,19 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
 _TOKEN_RE = re.compile(r"[a-z0-9']+")
 
 
+def _stable_bucket(token: str) -> int:
+    """Map a token to a bucket identically in every process, forever.
+
+    Python randomizes ``hash()`` for strings per interpreter run (PYTHONHASHSEED),
+    so using it here would give the same prompt a different vector after a
+    restart. Embeddings persisted in SQLite would then never match the query
+    vectors of a later process -- semantic caching would appear to work in a
+    single session and silently stop working across runs. blake2b is stable
+    across processes, platforms, and releases.
+    """
+    return int.from_bytes(hashlib.blake2b(token.encode("utf-8"), digest_size=8).digest(), "big")
+
+
 def hashing_embedder(dimensions: int = 512) -> Embedder:
     """A dependency-free bag-of-words embedder using the hashing trick.
 
@@ -79,7 +93,7 @@ def hashing_embedder(dimensions: int = 512) -> Embedder:
         vector = [0.0] * dimensions
         tokens = _TOKEN_RE.findall(text.lower())
         for token in tokens:
-            vector[hash(token) % dimensions] += 1.0
+            vector[_stable_bucket(token) % dimensions] += 1.0
         # Sublinear scaling keeps a repeated word from dominating the vector.
         vector = [math.log1p(v) for v in vector]
         norm = math.sqrt(sum(v * v for v in vector))
