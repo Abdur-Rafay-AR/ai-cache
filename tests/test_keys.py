@@ -38,9 +38,7 @@ class TestDeterminism:
 
     def test_different_content_differs(self, builder: KeyBuilder) -> None:
         a = builder.build("openai", "gpt-4o", {"messages": MESSAGES})
-        b = builder.build(
-            "openai", "gpt-4o", {"messages": [{"role": "user", "content": "Other"}]}
-        )
+        b = builder.build("openai", "gpt-4o", {"messages": [{"role": "user", "content": "Other"}]})
         assert a != b
 
     def test_message_order_matters(self, builder: KeyBuilder) -> None:
@@ -208,9 +206,7 @@ class TestDeterminismHeuristic:
 
 class TestExplain:
     def test_explain_returns_key_and_normalized_request(self, builder: KeyBuilder) -> None:
-        key, normalized = builder.explain(
-            "openai", "gpt-4o", {"messages": MESSAGES, "timeout": 30}
-        )
+        key, normalized = builder.explain("openai", "gpt-4o", {"messages": MESSAGES, "timeout": 30})
         assert key == builder.build("openai", "gpt-4o", {"messages": MESSAGES})
         assert "timeout" not in normalized
         assert "messages" in normalized
@@ -219,8 +215,12 @@ class TestExplain:
 class TestPromptExcerpt:
     def test_extracts_the_last_user_message(self) -> None:
         excerpt = prompt_excerpt(
-            {"messages": [{"role": "user", "content": "first"},
-                          {"role": "user", "content": "second"}]}
+            {
+                "messages": [
+                    {"role": "user", "content": "first"},
+                    {"role": "user", "content": "second"},
+                ]
+            }
         )
         assert excerpt == "second"
 

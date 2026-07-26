@@ -63,8 +63,9 @@ dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "pytest-asyncio>=0.21",
-    "black>=23.0",
-    "ruff>=0.1.0",
+    # ruff covers both linting and formatting, so there is no second formatter
+    # to disagree with it.
+    "ruff>=0.6",
     "mypy>=1.0",
 ]
 
@@ -84,10 +85,6 @@ where = ["src"]
 [tool.setuptools.package-data]
 ai_cache = ["py.typed"]
 
-[tool.black]
-line-length = 100
-target-version = ["py38"]
-
 [tool.ruff]
 line-length = 100
 target-version = "py38"
@@ -104,7 +101,12 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["SIM117"]
+# Tests use dict(model=..., messages=...) so the call reads like the SDK call
+# it stands in for, then splat it with **request.
+"tests/*" = ["SIM117", "C408"]
+# __all__ in the package root is grouped by category with comments, which is
+# far more useful to a reader than alphabetical order.
+"src/ai_cache/__init__.py" = ["RUF022"]
 
 [tool.mypy]
 python_version = "3.8"

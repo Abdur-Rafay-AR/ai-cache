@@ -29,7 +29,7 @@ from .._types import CacheEntry, Usage
 from ..errors import BackendError
 from .base import CacheBackend
 
-__all__ = ["SQLiteBackend", "SCHEMA_VERSION"]
+__all__ = ["SCHEMA_VERSION", "SQLiteBackend"]
 
 SCHEMA_VERSION = 2
 
@@ -115,9 +115,7 @@ class SQLiteBackend(CacheBackend):
         if conn is None:
             if self._closed:
                 raise BackendError("Backend is closed")
-            conn = sqlite3.connect(
-                str(self.path), timeout=self._timeout, isolation_level=None
-            )
+            conn = sqlite3.connect(str(self.path), timeout=self._timeout, isolation_level=None)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute(f"PRAGMA synchronous={self._synchronous}")
@@ -249,9 +247,7 @@ class SQLiteBackend(CacheBackend):
             if namespace is None:
                 cursor = self._conn.execute("DELETE FROM entries")
             else:
-                cursor = self._conn.execute(
-                    "DELETE FROM entries WHERE namespace = ?", (namespace,)
-                )
+                cursor = self._conn.execute("DELETE FROM entries WHERE namespace = ?", (namespace,))
             return cursor.rowcount
 
     def touch(self, key: str, namespace: str = "default") -> None:
@@ -292,7 +288,7 @@ class SQLiteBackend(CacheBackend):
         sql = f"SELECT {_COLUMNS} FROM entries{where} ORDER BY created_at DESC"
         if limit is not None:
             sql += " LIMIT ?"
-            params = params + [limit]
+            params = [*params, limit]
         for row in self._conn.execute(sql, params):
             yield self._row_to_entry(row)
 
@@ -391,9 +387,7 @@ class SQLiteBackend(CacheBackend):
                         total -= row["size_bytes"]
                     if doomed:
                         placeholders = ",".join("?" * len(doomed))
-                        conn.execute(
-                            f"DELETE FROM entries WHERE rowid IN ({placeholders})", doomed
-                        )
+                        conn.execute(f"DELETE FROM entries WHERE rowid IN ({placeholders})", doomed)
                         evicted += len(doomed)
         return evicted
 

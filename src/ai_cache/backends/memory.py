@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Iterator, Optional, Tuple
 
 from .._types import CacheEntry
 from .base import CacheBackend, _sort_key_for_policy
@@ -151,7 +151,9 @@ class MemoryBackend(CacheBackend):
         with self._lock:
             evicted = 0
             if max_entries is not None and len(self._data) > max_entries:
-                order = sorted(self._data.items(), key=lambda kv: _sort_key_for_policy(policy)(kv[1]))
+                order = sorted(
+                    self._data.items(), key=lambda kv: _sort_key_for_policy(policy)(kv[1])
+                )
                 for identity, _ in order[: len(self._data) - max_entries]:
                     del self._data[identity]
                     evicted += 1

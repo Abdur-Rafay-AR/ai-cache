@@ -135,7 +135,10 @@ class TestSemanticIndex:
         from ai_cache._types import CacheEntry
 
         entry = CacheEntry(
-            key="k", provider="openai", model="gpt-4o", payload={},
+            key="k",
+            provider="openai",
+            model="gpt-4o",
+            payload={},
             embedding=embed("completely unrelated content here"),
         )
         assert index.search(embed("nothing at all like it"), [entry]) is None
@@ -155,17 +158,21 @@ class TestSemanticAcrossBackends:
         silently did nothing there."""
         engine = CacheEngine(
             CacheConfig(
-                cache_dir=tmp_path, backend=backend, semantic=True,
+                cache_dir=tmp_path,
+                backend=backend,
+                semantic=True,
                 similarity_threshold=0.7,
             )
         )
         engine.store(
-            "openai", "gpt-4o",
+            "openai",
+            "gpt-4o",
             {"messages": [{"role": "user", "content": "how do I reverse a list in python"}]},
             {"answer": "use [::-1]"},
         )
         result = engine.lookup(
-            "openai", "gpt-4o",
+            "openai",
+            "gpt-4o",
             {"messages": [{"role": "user", "content": "how can I reverse a python list"}]},
         )
         assert result.status.value == "semantic_hit"
@@ -178,7 +185,8 @@ class TestSemanticAcrossBackends:
         )
         first = CacheEngine(config)
         first.store(
-            "openai", "gpt-4o",
+            "openai",
+            "gpt-4o",
             {"messages": [{"role": "user", "content": "how do I reverse a list in python"}]},
             {"answer": "use [::-1]"},
         )
@@ -186,7 +194,8 @@ class TestSemanticAcrossBackends:
 
         second = CacheEngine(config)
         result = second.lookup(
-            "openai", "gpt-4o",
+            "openai",
+            "gpt-4o",
             {"messages": [{"role": "user", "content": "how can I reverse a python list"}]},
         )
         assert result.status.value == "semantic_hit"

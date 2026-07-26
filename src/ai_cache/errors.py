@@ -13,12 +13,12 @@ from __future__ import annotations
 
 __all__ = [
     "AICacheError",
-    "ConfigurationError",
     "BackendError",
     "BackendUnavailableError",
-    "SerializationError",
-    "NotEnabledError",
+    "ConfigurationError",
     "InterceptorError",
+    "NotEnabledError",
+    "SerializationError",
 ]
 
 
@@ -45,7 +45,9 @@ class SerializationError(AICacheError, TypeError):
 class NotEnabledError(AICacheError, RuntimeError):
     """Raised when an API requiring an active cache is called before ``enable()``."""
 
-    def __init__(self, message: str = "Cache is not enabled. Call ai_cache.enable() first.") -> None:
+    def __init__(
+        self, message: str = "Cache is not enabled. Call ai_cache.enable() first."
+    ) -> None:
         super().__init__(message)
 
 

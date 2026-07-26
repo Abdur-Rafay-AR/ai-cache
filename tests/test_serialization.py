@@ -97,7 +97,7 @@ class TestAttrDict:
 
     def test_missing_attributes_raise_a_helpful_error(self) -> None:
         with pytest.raises(AttributeError, match="Available: a, b"):
-            AttrDict({"a": 1, "b": 2}).missing
+            AttrDict({"a": 1, "b": 2}).missing  # noqa: B018 - the access is the test
 
     def test_mimics_the_pydantic_interface(self) -> None:
         data = AttrDict({"a": 1})

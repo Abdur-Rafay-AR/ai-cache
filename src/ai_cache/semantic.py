@@ -35,7 +35,7 @@ from ._types import CacheEntry
 from .errors import ConfigurationError
 from .observability import logger
 
-__all__ = ["SemanticIndex", "cosine_similarity", "Embedder", "hashing_embedder"]
+__all__ = ["Embedder", "SemanticIndex", "cosine_similarity", "hashing_embedder"]
 
 Embedder = Callable[[str], Sequence[float]]
 
@@ -118,9 +118,7 @@ def openai_embedder(model: str = "text-embedding-3-small", client: Any = None) -
             try:
                 import openai  # type: ignore[import-not-found]
             except ImportError as exc:  # pragma: no cover
-                raise ConfigurationError(
-                    "openai_embedder requires the 'openai' package"
-                ) from exc
+                raise ConfigurationError("openai_embedder requires the 'openai' package") from exc
             client = openai.OpenAI()
         response = client.embeddings.create(model=model, input=text)
         return list(response.data[0].embedding)

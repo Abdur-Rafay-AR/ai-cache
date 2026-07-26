@@ -12,12 +12,12 @@ import math
 import threading
 import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, DefaultDict, Dict, List, Optional
 
 from ._types import CacheStatus, Usage
 
-__all__ = ["StatsCollector", "ProviderStats"]
+__all__ = ["ProviderStats", "StatsCollector"]
 
 _MAX_SAMPLES = 1024
 

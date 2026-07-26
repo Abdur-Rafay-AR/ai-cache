@@ -21,7 +21,7 @@ import json
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
 
 from . import pricing
 from ._types import CacheEntry, CacheStatus, LookupResult, Usage
@@ -31,7 +31,7 @@ from .errors import BackendError, SerializationError
 from .keys import KeyBuilder, prompt_excerpt
 from .observability import CacheEvent, EventBus, logger
 from .semantic import Embedder, SemanticIndex, hashing_embedder
-from .serialization import extract_usage, restore_response, serialize_response
+from .serialization import extract_usage, serialize_response
 from .stats import StatsCollector
 
 __all__ = ["CacheEngine"]
@@ -167,9 +167,7 @@ class CacheEngine:
             return False, "bypassed"
         if self.config.read_only:
             return False, "read_only"
-        if not self.config.cache_non_deterministic and not KeyBuilder.is_deterministic(
-            request
-        ):
+        if not self.config.cache_non_deterministic and not KeyBuilder.is_deterministic(request):
             return False, "non_deterministic"
         return True, None
 
@@ -224,9 +222,7 @@ class CacheEngine:
 
             self.backend.touch(cache_key, self.namespace)
             cost = entry.cost_usd or pricing.estimate_cost(model, entry.usage)
-            self._record(
-                provider, model, CacheStatus.HIT, latency_ms, usage=entry.usage, cost=cost
-            )
+            self._record(provider, model, CacheStatus.HIT, latency_ms, usage=entry.usage, cost=cost)
             self._emit(
                 CacheStatus.HIT,
                 provider,
@@ -316,8 +312,7 @@ class CacheEngine:
         if not allowed:
             if reason == "non_deterministic":
                 logger.debug(
-                    "Not caching %s/%s: sampling is enabled (%s) and "
-                    "cache_non_deterministic=False",
+                    "Not caching %s/%s: sampling is enabled (%s) and cache_non_deterministic=False",
                     provider,
                     model,
                     KeyBuilder.sampling_summary(request),

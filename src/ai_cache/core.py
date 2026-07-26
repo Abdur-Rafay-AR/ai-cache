@@ -9,11 +9,12 @@ at a time should construct engines directly rather than going through these.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import threading
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
-from ._types import CacheEntry, CacheStatus
+from ._types import CacheEntry
 from .config import CacheConfig
 from .engine import CacheEngine
 from .errors import NotEnabledError
@@ -22,21 +23,21 @@ from .observability import CacheEvent, configure_logging, logger
 from .semantic import Embedder
 
 __all__ = [
-    "enable",
-    "disable",
-    "clear",
-    "invalidate",
-    "get_stats",
-    "is_enabled",
-    "get_engine",
-    "configure",
+    "active_providers",
     "bypass",
+    "clear",
+    "configure",
+    "disable",
+    "enable",
+    "entries",
+    "get_engine",
+    "get_stats",
+    "invalidate",
+    "is_enabled",
+    "maintain",
+    "on_event",
     "refresh",
     "scope",
-    "on_event",
-    "entries",
-    "maintain",
-    "active_providers",
 ]
 
 _engine: Optional[CacheEngine] = None
@@ -363,7 +364,7 @@ def _shutdown() -> None:  # pragma: no cover - interpreter teardown
     """Close the backend cleanly so SQLite's WAL is checkpointed on exit."""
     engine = _engine
     if engine is not None:
-        try:
+        # Interpreter teardown makes almost anything possible; raising here
+        # would produce noise on exit and help nobody.
+        with contextlib.suppress(Exception):
             engine.backend.close()
-        except Exception:
-            pass

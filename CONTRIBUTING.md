@@ -18,10 +18,12 @@ The whole suite runs in a few seconds with no network access and no API keys. If
 pytest                          # everything
 pytest tests/test_keys.py -v    # one module
 pytest --cov=ai_cache --cov-report=term-missing
-ruff check src tests
-black src tests
+ruff check src tests          # lint
+ruff format src tests         # format
 mypy
 ```
+
+`ruff` handles both linting and formatting, so there is no second formatter to disagree with it.
 
 ## The shape of the codebase
 
@@ -100,7 +102,7 @@ Backends must be safe to call from multiple threads, and must not apply TTL them
 - **Tests are expected**, especially for anything touching keys, serialization, or interception. A test that fails before your change and passes after is the most useful thing in the diff.
 - **Explain the "why" in the commit message**, not the "what" — the diff already says what changed. If you fixed a bug, say what the wrong behavior was and what it caused.
 - **Do not bump the version.** Maintainers handle releases.
-- Run `ruff check src tests`, `black src tests`, and `pytest` before pushing. CI runs all three plus a job against the real provider SDKs.
+- Run `ruff check src tests`, `ruff format src tests`, and `pytest` before pushing. CI runs all three plus a job against the real provider SDKs.
 
 ## Reporting bugs
 

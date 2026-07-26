@@ -16,8 +16,8 @@ import pytest
 
 sys.path.insert(0, "src")
 
-from ai_cache.config import CacheConfig  # noqa: E402
-from ai_cache.engine import CacheEngine  # noqa: E402
+from ai_cache.config import CacheConfig
+from ai_cache.engine import CacheEngine
 
 
 @pytest.fixture(autouse=True)
@@ -119,13 +119,9 @@ class FakeCompletion:
         instance.id = data["id"]
         instance.model = data["model"]
         instance.object = data.get("object", "chat.completion")
-        instance.choices = [
-            FakeChoice(c["message"]["content"]) for c in data.get("choices", [])
-        ]
+        instance.choices = [FakeChoice(c["message"]["content"]) for c in data.get("choices", [])]
         usage = data.get("usage") or {}
-        instance.usage = FakeUsage(
-            usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
-        )
+        instance.usage = FakeUsage(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
         return instance
 
 

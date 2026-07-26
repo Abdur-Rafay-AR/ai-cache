@@ -18,7 +18,7 @@ therefore cached automatically.
 from __future__ import annotations
 
 import inspect
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from ..observability import logger
 from .base import BaseInterceptor
@@ -69,9 +69,7 @@ class OpenAIInterceptor(BaseInterceptor):
             original = getattr(owner, method, None)
             if original is None:
                 continue
-            wrapper = (
-                self.wrap_async(original) if is_async else self.wrap_sync(original)
-            )
+            wrapper = self.wrap_async(original) if is_async else self.wrap_sync(original)
             if self.patches.apply(owner, method, wrapper):
                 patched += 1
 

@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ._types import CacheStatus, Usage
 
-__all__ = ["CacheEvent", "EventBus", "logger", "configure_logging"]
+__all__ = ["CacheEvent", "EventBus", "configure_logging", "logger"]
 
 logger = logging.getLogger("ai_cache")
 logger.addHandler(logging.NullHandler())

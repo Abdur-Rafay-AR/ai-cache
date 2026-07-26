@@ -146,9 +146,7 @@ class TestPolicy:
         engine.close()
 
     def test_non_deterministic_requests_can_be_refused(self, tmp_path) -> None:
-        engine = CacheEngine(
-            CacheConfig(cache_dir=tmp_path, cache_non_deterministic=False)
-        )
+        engine = CacheEngine(CacheConfig(cache_dir=tmp_path, cache_non_deterministic=False))
         sampled = {"messages": [{"role": "user", "content": "hi"}], "temperature": 0.9}
         assert engine.store("openai", "gpt-4o", sampled, RESPONSE) is None
         assert engine.store("openai", "gpt-4o", REQUEST, RESPONSE) is not None
@@ -280,12 +278,14 @@ class TestSemantic:
             CacheConfig(cache_dir=tmp_path, semantic=True, similarity_threshold=0.9)
         )
         engine.store(
-            "openai", "gpt-4o",
+            "openai",
+            "gpt-4o",
             {"messages": [{"role": "user", "content": "explain monetary policy"}]},
             RESPONSE,
         )
         result = engine.lookup(
-            "openai", "gpt-4o",
+            "openai",
+            "gpt-4o",
             {"messages": [{"role": "user", "content": "best pasta recipe"}]},
         )
         assert result.status is CacheStatus.MISS

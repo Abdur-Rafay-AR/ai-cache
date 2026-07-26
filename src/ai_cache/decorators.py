@@ -20,7 +20,6 @@ import functools
 import inspect
 from typing import Any, Callable, Optional, Sequence, TypeVar, Union, cast
 
-from ._types import CacheStatus
 from .engine import CacheEngine
 from .observability import logger
 
@@ -114,9 +113,7 @@ def cached(
                     if result and result.entry is not None:
                         return _unwrap(result.entry.payload)
                     value = await func(*args, **kwargs)
-                    active.store(
-                        provider, model, request, None, payload=_wrap_value(value)
-                    )
+                    active.store(provider, model, request, None, payload=_wrap_value(value))
                     return value
 
             wrapper: Any = async_wrapper
@@ -134,9 +131,7 @@ def cached(
                     if result and result.entry is not None:
                         return _unwrap(result.entry.payload)
                     value = func(*args, **kwargs)
-                    active.store(
-                        provider, model, request, None, payload=_wrap_value(value)
-                    )
+                    active.store(provider, model, request, None, payload=_wrap_value(value))
                     return value
 
             wrapper = sync_wrapper

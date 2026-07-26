@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-__all__ = ["CacheStatus", "CacheEntry", "Usage", "LookupResult"]
+__all__ = ["CacheEntry", "CacheStatus", "LookupResult", "Usage"]
 
 
 class CacheStatus(str, Enum):

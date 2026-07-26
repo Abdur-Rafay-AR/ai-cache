@@ -173,9 +173,7 @@ class TestDecorator:
 class TestManagement:
     def _seed(self, engine, n: int = 3, model: str = "gpt-4o") -> None:
         for i in range(n):
-            engine.store(
-                "openai", model, {"messages": [{"content": str(i)}]}, {"reply": i}
-            )
+            engine.store("openai", model, {"messages": [{"content": str(i)}]}, {"reply": i})
 
     def test_clear_removes_everything(self, enabled) -> None:
         self._seed(enabled)
@@ -198,7 +196,9 @@ class TestManagement:
     def test_stats_report_savings(self, enabled) -> None:
         request = {"messages": [{"content": "x"}]}
         enabled.store(
-            "openai", "gpt-4o", request,
+            "openai",
+            "gpt-4o",
+            request,
             {"usage": {"prompt_tokens": 1000, "completion_tokens": 1000}},
         )
         enabled.lookup("openai", "gpt-4o", request)
@@ -224,7 +224,9 @@ class TestCLI:
         for i in range(3):
             request = {"messages": [{"role": "user", "content": f"q{i}"}]}
             engine.store(
-                "openai", "gpt-4o", request,
+                "openai",
+                "gpt-4o",
+                request,
                 {"reply": i, "usage": {"prompt_tokens": 100, "completion_tokens": 50}},
             )
             engine.lookup("openai", "gpt-4o", request)
@@ -294,15 +296,13 @@ class TestCLI:
         assert main(["invalidate", "--cache-dir", populated, "--no-color"]) == 2
 
     def test_invalidate_by_model(self, populated, capsys) -> None:
-        assert main(
-            ["invalidate", "--model", "gpt-4o", "--cache-dir", populated, "--no-color"]
-        ) == 0
+        assert (
+            main(["invalidate", "--model", "gpt-4o", "--cache-dir", populated, "--no-color"]) == 0
+        )
         assert "3" in capsys.readouterr().out
 
     def test_prune_enforces_limits(self, populated, capsys) -> None:
-        assert main(
-            ["prune", "--max-entries", "1", "--cache-dir", populated, "--no-color"]
-        ) == 0
+        assert main(["prune", "--max-entries", "1", "--cache-dir", populated, "--no-color"]) == 0
 
     def test_export_then_import_roundtrips(self, populated, tmp_path, capsys) -> None:
         dump = tmp_path / "dump.jsonl"

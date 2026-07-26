@@ -11,7 +11,7 @@ Implementations must be safe to call from multiple threads.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, Optional
 
 from .._types import CacheEntry
 
@@ -97,7 +97,7 @@ class CacheBackend(ABC):
     ) -> int:
         """Evict until the store fits the limits. Returns the number evicted."""
 
-    def close(self) -> None:
+    def close(self) -> None:  # noqa: B027 - optional hook, not every backend holds resources
         """Release resources. Safe to call more than once."""
 
     # ---------------------------------------------------------------- semantic

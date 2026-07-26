@@ -5,11 +5,11 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any, Dict, Optional, Sequence, Set
 
 from .errors import ConfigurationError
 
-__all__ = ["CacheConfig", "EvictionPolicy", "DEFAULT_CACHE_DIR"]
+__all__ = ["DEFAULT_CACHE_DIR", "CacheConfig", "EvictionPolicy"]
 
 DEFAULT_CACHE_DIR = Path.home() / ".ai-cache"
 

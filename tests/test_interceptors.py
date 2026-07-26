@@ -21,7 +21,6 @@ from ai_cache.interceptors import (
     register_interceptor,
 )
 from ai_cache.interceptors.base import BaseInterceptor, PatchSet, ReplayStream
-
 from conftest import FakeChunk, FakeCompletion
 
 
@@ -207,9 +206,7 @@ class TestAnthropic:
         assert fake_anthropic.recorder.count == 1
         interceptor.deactivate()
 
-    def test_the_class_level_attribute_v1_looked_for_does_not_exist(
-        self, fake_anthropic
-    ) -> None:
+    def test_the_class_level_attribute_v1_looked_for_does_not_exist(self, fake_anthropic) -> None:
         """Documents the original bug so it cannot silently return."""
         assert not hasattr(fake_anthropic.Anthropic, "messages")
 

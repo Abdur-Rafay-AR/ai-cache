@@ -22,17 +22,17 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from dataclasses import dataclass, field, is_dataclass, asdict
+from dataclasses import asdict, dataclass, field, is_dataclass
 from enum import Enum
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Set, Tuple
 
 from .errors import SerializationError
 
 __all__ = [
+    "NON_DETERMINISTIC_PARAMS",
+    "VOLATILE_PARAMS",
     "KeyBuilder",
     "canonicalize",
-    "VOLATILE_PARAMS",
-    "NON_DETERMINISTIC_PARAMS",
     "prompt_excerpt",
 ]
 
@@ -165,9 +165,7 @@ def canonicalize(value: Any, *, _depth: int = 0) -> Any:
             pass
 
     if hasattr(value, "__dict__") and vars(value):
-        return canonicalize(
-            {"__type__": type(value).__name__, **vars(value)}, _depth=_depth + 1
-        )
+        return canonicalize({"__type__": type(value).__name__, **vars(value)}, _depth=_depth + 1)
 
     return {"__repr__": f"{type(value).__module__}.{type(value).__name__}:{value!r}"}
 

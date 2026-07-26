@@ -19,13 +19,14 @@ costs nothing beyond the library itself.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, TextIO
+from typing import Any, Optional, Sequence, TextIO
 
-from . import __version__, pricing
+from . import __version__
 from ._types import CacheEntry
 from .config import CacheConfig, _parse_duration, _parse_size
 from .engine import CacheEngine
@@ -57,9 +58,7 @@ class _Style:
             self.enabled = force
         else:
             self.enabled = (
-                hasattr(stream, "isatty")
-                and stream.isatty()
-                and "NO_COLOR" not in os.environ
+                hasattr(stream, "isatty") and stream.isatty() and "NO_COLOR" not in os.environ
             )
 
     def __call__(self, text: str, code: str) -> str:
@@ -119,8 +118,7 @@ def _table(rows: Sequence[Sequence[Any]], headers: Sequence[str], style: _Style)
     if not rows:
         return style.dim("  (nothing to show)")
     columns = [
-        max(len(str(headers[i])), max(len(str(r[i])) for r in rows))
-        for i in range(len(headers))
+        max(len(str(headers[i])), max(len(str(r[i])) for r in rows)) for i in range(len(headers))
     ]
     lines = [
         "  " + "  ".join(style.bold(str(h).ljust(columns[i])) for i, h in enumerate(headers)),
@@ -203,9 +201,7 @@ def cmd_stats(args: argparse.Namespace, style: _Style) -> int:
         print()
         print(
             "  "
-            + style.good(
-                f"{total_hits:,} hits served, {_usd(total_saved)} saved"
-            )
+            + style.good(f"{total_hits:,} hits served, {_usd(total_saved)} saved")
             + style.dim("  (estimated from stored hit counts and list prices)")
         )
 
@@ -225,7 +221,9 @@ def cmd_ls(args: argparse.Namespace, style: _Style) -> int:
     engine = _engine_from_args(args)
     found = list(
         engine.backend.iter_entries(
-            namespace=args.namespace, provider=args.provider, model=args.model,
+            namespace=args.namespace,
+            provider=args.provider,
+            model=args.model,
             limit=args.limit,
         )
     )
@@ -293,9 +291,7 @@ def cmd_show(args: argparse.Namespace, style: _Style) -> int:
     print(f"  Value/hit   ${entry.cost_usd:.6f}")
     if entry.expires_at:
         remaining = entry.expires_at - now
-        label = (
-            f"in {_human_age(remaining)}" if remaining > 0 else style.warn("expired")
-        )
+        label = f"in {_human_age(remaining)}" if remaining > 0 else style.warn("expired")
         print(f"  Expires     {label}")
     if entry.tags:
         print(f"  Tags        {', '.join(entry.tags)}")
@@ -322,9 +318,7 @@ def cmd_explain(args: argparse.Namespace, style: _Style) -> int:
     """
     engine = _engine_from_args(args)
     raw = (
-        sys.stdin.read()
-        if args.request == "-"
-        else Path(args.request).read_text(encoding="utf-8")
+        sys.stdin.read() if args.request == "-" else Path(args.request).read_text(encoding="utf-8")
     )
     try:
         request = json.loads(raw)
@@ -342,7 +336,8 @@ def cmd_explain(args: argparse.Namespace, style: _Style) -> int:
     if args.json:
         print(
             json.dumps(
-                {"key": key, "normalized": normalized, "dropped": dropped}, indent=2,
+                {"key": key, "normalized": normalized, "dropped": dropped},
+                indent=2,
                 default=str,
             )
         )
@@ -353,8 +348,11 @@ def cmd_explain(args: argparse.Namespace, style: _Style) -> int:
     print(f"  {key}")
     print()
     print(style.bold("  Parameters that determine the key"))
-    print("\n".join(f"  {k} = {json.dumps(v, default=str)[:100]}"
-                    for k, v in sorted(normalized.items())))
+    print(
+        "\n".join(
+            f"  {k} = {json.dumps(v, default=str)[:100]}" for k, v in sorted(normalized.items())
+        )
+    )
     if dropped:
         print()
         print(style.bold("  Ignored (cannot change the response body)"))
@@ -439,18 +437,26 @@ def cmd_invalidate(args: argparse.Namespace, style: _Style) -> int:
 def cmd_export(args: argparse.Namespace, style: _Style) -> int:
     """Write entries as JSON Lines, for sharing a warmed cache or archiving."""
     engine = _engine_from_args(args)
-    stream = open(args.output, "w", encoding="utf-8") if args.output else sys.stdout
     written = 0
-    try:
+
+    # A plain `with open(...)` will not do: the destination is either a file we
+    # own and must close, or stdout, which we must not. ExitStack closes only
+    # what it opened, keeping both paths on one code path.
+    with contextlib.ExitStack() as stack:
+        stream: TextIO = (
+            stack.enter_context(open(args.output, "w", encoding="utf-8"))
+            if args.output
+            else sys.stdout
+        )
         for entry in engine.backend.iter_entries(
-            namespace=args.namespace, provider=args.provider, model=args.model,
+            namespace=args.namespace,
+            provider=args.provider,
+            model=args.model,
             limit=args.limit,
         ):
             stream.write(json.dumps(entry.to_dict(), default=str) + "\n")
             written += 1
-    finally:
-        if args.output:
-            stream.close()
+
     if args.output:
         print(style.good(f"Exported {written:,} entries to {args.output}"))
     return 0
@@ -512,9 +518,7 @@ def _global_options() -> argparse.ArgumentParser:
     """
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("--cache-dir", help="Cache directory (default: ~/.ai-cache)")
-    shared.add_argument(
-        "--backend", choices=["sqlite", "memory", "redis"], help="Storage backend"
-    )
+    shared.add_argument("--backend", choices=["sqlite", "memory", "redis"], help="Storage backend")
     shared.add_argument("--redis-url", help="Redis URL when --backend=redis")
     shared.add_argument("--namespace", help="Restrict the command to one namespace")
     shared.add_argument("--no-color", action="store_true", help="Disable colored output")
@@ -554,8 +558,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_show)
 
-    p = add("explain", help="Show how a request maps to a cache key"
-    )
+    p = add("explain", help="Show how a request maps to a cache key")
     p.add_argument("request", help="Path to a JSON request body, or - for stdin")
     p.add_argument("--provider", default="openai")
     p.add_argument("--model")

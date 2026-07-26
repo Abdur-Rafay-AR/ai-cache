@@ -23,17 +23,15 @@ restoring nothing when the attribute did not previously exist.
 from __future__ import annotations
 
 import functools
-import inspect
 import threading
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Sequence, Tuple
 
-from .._types import CacheStatus
 from ..engine import CacheEngine
 from ..observability import logger
 from ..serialization import restore_response, serialize_response
 
-__all__ = ["BaseInterceptor", "PatchSet", "StreamRecorder", "AsyncStreamRecorder"]
+__all__ = ["AsyncStreamRecorder", "BaseInterceptor", "PatchSet", "StreamRecorder"]
 
 _MISSING = object()
 
@@ -392,9 +390,7 @@ class BaseInterceptor(ABC):
             entry = result.entry
             assert entry is not None
             if streaming:
-                return ReplayStream(
-                    [restore_response(c) for c in entry.payload.get("chunks", [])]
-                )
+                return ReplayStream([restore_response(c) for c in entry.payload.get("chunks", [])])
             return restore_response(entry.payload)
 
         response = original(*full_args, **kwargs)
@@ -464,9 +460,7 @@ class BaseInterceptor(ABC):
             "chunks": [serialize_response(chunk) for chunk in chunks],
             "data": {},
         }
-        self.engine.store(
-            self.provider, model, request, None, key=key, payload=payload
-        )
+        self.engine.store(self.provider, model, request, None, key=key, payload=payload)
 
     def __repr__(self) -> str:  # pragma: no cover - debug aid
         state = "active" if self._active else "inactive"

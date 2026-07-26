@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 from ._types import Usage
 
-__all__ = ["ModelPrice", "register", "lookup", "estimate_cost", "load_pricing_file"]
+__all__ = ["ModelPrice", "estimate_cost", "load_pricing_file", "lookup", "register"]
 
 
 @dataclass(frozen=True)
@@ -162,12 +163,31 @@ def is_known(model: str) -> bool:
 
 
 def _load_env_pricing() -> None:
+    """Load AI_CACHE_PRICING_FILE at import, if it is set and readable.
+
+    A malformed file must not stop the library from importing -- but it also
+    must not be silent, or the user sees their custom rates ignored with no
+    explanation and concludes the feature is broken.
+    """
     path = os.environ.get("AI_CACHE_PRICING_FILE")
-    if path and Path(path).is_file():
-        try:
-            load_pricing_file(path)
-        except Exception:  # pragma: no cover - user-supplied file
-            pass
+    if not path:
+        return
+    if not Path(path).is_file():
+        warnings.warn(
+            f"AI_CACHE_PRICING_FILE points at {path!r}, which does not exist; "
+            "using built-in rates.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return
+    try:
+        load_pricing_file(path)
+    except Exception as exc:  # pragma: no cover - depends on a user-supplied file
+        warnings.warn(
+            f"Could not load pricing from {path!r} ({exc}); using built-in rates.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
 
 _load_env_pricing()

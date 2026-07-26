@@ -16,10 +16,10 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = [
     "CacheBackend",
     "MemoryBackend",
+    "NullBackend",
+    "RedisBackend",
     "SQLiteBackend",
     "TieredBackend",
-    "RedisBackend",
-    "NullBackend",
     "build_backend",
 ]
 
@@ -93,17 +93,13 @@ def build_backend(config: "CacheConfig") -> CacheBackend:
             raise ConfigurationError("backend='redis' requires redis_url")
         return RedisBackend(config.redis_url, prefix=f"ai-cache:{config.namespace}")
     if kind == "tiered":
-        cold = (
-            RedisBackendFactory(config)
-            if config.redis_url
-            else SQLiteBackend(config.db_path)
-        )
+        cold = RedisBackendFactory(config) if config.redis_url else SQLiteBackend(config.db_path)
         return TieredBackend.with_memory(cold, max_entries=config.memory_entries)
 
     raise ConfigurationError(f"Unknown backend: {kind!r}")
 
 
-def RedisBackendFactory(config: "CacheConfig") -> CacheBackend:  # noqa: N802
+def RedisBackendFactory(config: "CacheConfig") -> CacheBackend:
     """Build a Redis cold tier, deferring the optional import to call time."""
     from .redis import RedisBackend
 

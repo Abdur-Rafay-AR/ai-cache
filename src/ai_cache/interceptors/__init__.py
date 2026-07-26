@@ -21,10 +21,11 @@ Third-party providers can be added without modifying this package::
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Sequence, Type
+from typing import List, Optional, Sequence, Type
 
 from ..engine import CacheEngine
 from ..observability import logger
+from .anthropic import AnthropicInterceptor
 from .base import (
     AsyncStreamRecorder,
     BaseInterceptor,
@@ -32,22 +33,21 @@ from .base import (
     ReplayStream,
     StreamRecorder,
 )
-from .anthropic import AnthropicInterceptor
 from .gemini import GeminiInterceptor
 from .openai import OpenAIInterceptor
 
 __all__ = [
-    "BaseInterceptor",
-    "PatchSet",
-    "StreamRecorder",
-    "AsyncStreamRecorder",
-    "ReplayStream",
-    "OpenAIInterceptor",
     "AnthropicInterceptor",
+    "AsyncStreamRecorder",
+    "BaseInterceptor",
     "GeminiInterceptor",
     "InterceptorRegistry",
-    "register_interceptor",
+    "OpenAIInterceptor",
+    "PatchSet",
+    "ReplayStream",
+    "StreamRecorder",
     "available_providers",
+    "register_interceptor",
 ]
 
 _REGISTRY: List[Type[BaseInterceptor]] = [
@@ -120,7 +120,8 @@ class InterceptorRegistry:
                 interceptor.deactivate()
             except Exception:  # pragma: no cover - defensive
                 logger.warning(
-                    "Failed to deactivate the %s interceptor", interceptor.provider,
+                    "Failed to deactivate the %s interceptor",
+                    interceptor.provider,
                     exc_info=True,
                 )
         self._interceptors.clear()

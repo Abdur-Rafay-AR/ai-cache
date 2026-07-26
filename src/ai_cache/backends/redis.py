@@ -13,9 +13,10 @@ library sweeping for them. Secondary indexes are maintained as sets so that
 
 from __future__ import annotations
 
+import contextlib
 import json
 import time
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Iterator, List, Optional
 
 from .._types import CacheEntry
 from ..errors import BackendError, BackendUnavailableError
@@ -252,7 +253,7 @@ class RedisBackend(CacheBackend):
         return evicted
 
     def close(self) -> None:
-        try:
+        # Older redis-py clients lack close(); failing to release a connection
+        # is not worth raising from a teardown path.
+        with contextlib.suppress(Exception):  # pragma: no cover - client-version dependent
             self._redis.close()
-        except Exception:  # pragma: no cover - client-version dependent
-            pass
