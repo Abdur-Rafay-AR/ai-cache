@@ -87,20 +87,26 @@ def build_backend(config: "CacheConfig") -> CacheBackend:
     if kind == "sqlite":
         return SQLiteBackend(config.db_path)
     if kind == "redis":
-        from .redis import RedisBackend
-
-        if not config.redis_url:
-            raise ConfigurationError("backend='redis' requires redis_url")
-        return RedisBackend(config.redis_url, prefix=f"ai-cache:{config.namespace}")
+        return _build_redis(config)
     if kind == "tiered":
-        cold = RedisBackendFactory(config) if config.redis_url else SQLiteBackend(config.db_path)
+        cold: CacheBackend = (
+            _build_redis(config) if config.redis_url else SQLiteBackend(config.db_path)
+        )
         return TieredBackend.with_memory(cold, max_entries=config.memory_entries)
 
     raise ConfigurationError(f"Unknown backend: {kind!r}")
 
 
-def RedisBackendFactory(config: "CacheConfig") -> CacheBackend:
-    """Build a Redis cold tier, deferring the optional import to call time."""
+def _build_redis(config: "CacheConfig") -> CacheBackend:
+    """Build a Redis backend, deferring the optional import to call time.
+
+    The URL is re-checked here rather than trusted from the caller: this is
+    reachable both from ``backend="redis"`` and as the cold tier of
+    ``backend="tiered"``, and a missing URL should raise a configuration error
+    naming the problem instead of a TypeError from inside the redis client.
+    """
     from .redis import RedisBackend
 
+    if not config.redis_url:
+        raise ConfigurationError("A Redis backend requires redis_url")
     return RedisBackend(config.redis_url, prefix=f"ai-cache:{config.namespace}")

@@ -173,7 +173,7 @@ def canonicalize(value: Any, *, _depth: int = 0) -> Any:
 def prompt_excerpt(request: Mapping[str, Any], limit: int = _MAX_EXCERPT) -> str:
     """Extract a short human-readable summary of a request for CLI inspection.
 
-    Purely cosmetic — never feeds the key — so it is free to be lossy.
+    Purely cosmetic - never feeds the key - so it is free to be lossy.
     """
     text: Optional[str] = None
     messages = request.get("messages") or request.get("contents")

@@ -13,7 +13,7 @@ Please include what the issue is, how to reproduce it, and what an attacker coul
 | Version | Supported |
 |---|---|
 | 0.2.x | Yes |
-| 0.1.x | No — upgrade to 0.2.x |
+| 0.1.x | No - upgrade to 0.2.x |
 
 ## What the cache contains
 
@@ -32,7 +32,7 @@ The store is **not encrypted**. It is an ordinary SQLite file at `~/.ai-cache/ca
 ### Practical guidance
 
 - On a shared machine, keep the default per-user location and default permissions rather than moving the cache somewhere world-readable.
-- Do not commit a cache file containing production or personal data. If you commit a cassette for tests, review what is in it first — `ai-cache export` makes that straightforward.
+- Do not commit a cache file containing production or personal data. If you commit a cassette for tests, review what is in it first - `ai-cache export` makes that straightforward.
 - Use `namespace` to keep tenants separate, and `ttl` so sensitive entries do not persist indefinitely.
 - Set `collect_prompt_excerpts=False` when prompts are sensitive and others can read the store.
 - For a shared Redis backend, treat the Redis instance as holding the same sensitivity as your prompts: enable authentication and TLS, and do not point it at a multi-tenant instance without a dedicated namespace.
@@ -51,7 +51,7 @@ The store is **not encrypted**. It is an ordinary SQLite file at `~/.ai-cache/ca
 **What it does not do:**
 
 - **No encryption at rest.** If you need it, use an encrypted filesystem or volume.
-- **No integrity verification of cache contents.** Anyone who can write to the cache file can control what your application receives on a hit. Treat write access to the store as equivalent to the ability to inject model output — do not share a writable cache across trust boundaries.
+- **No integrity verification of cache contents.** Anyone who can write to the cache file can control what your application receives on a hit. Treat write access to the store as equivalent to the ability to inject model output - do not share a writable cache across trust boundaries.
 - **No access control.** The cache relies entirely on filesystem or Redis permissions.
 - **Semantic matching can serve a different prompt's answer.** That is the feature working as designed, but if you enable it, the similarity threshold becomes a correctness control. It is off by default.
 
@@ -59,4 +59,4 @@ The store is **not encrypted**. It is an ordinary SQLite file at `~/.ai-cache/ca
 
 In scope: anything that lets an attacker read data they should not, cause your application to receive a response that does not correspond to its request, or execute code through cached content.
 
-Out of scope: the cache being unencrypted at rest (documented above), and vulnerabilities in provider SDKs or Redis themselves — please report those upstream.
+Out of scope: the cache being unencrypted at rest (documented above), and vulnerabilities in provider SDKs or Redis themselves - please report those upstream.

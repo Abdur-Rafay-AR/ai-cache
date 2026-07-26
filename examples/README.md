@@ -24,10 +24,10 @@ ai-cache stats
 
 ## The pattern each one demonstrates
 
-**`01` — the pitch.** Enable, make the same call twice, and watch the second one return in microseconds for free.
+**`01` - the pitch.** Enable, make the same call twice, and watch the second one return in microseconds for free.
 
-**`02` — the highest-value use case for most teams.** LLM calls in a test suite are slow, cost money, and fail randomly because the model does not return the same text twice. Record once, commit the cassette, and run CI with `read_only=True` so an unrecorded prompt fails loudly instead of silently spending money.
+**`02` - the highest-value use case for most teams.** LLM calls in a test suite are slow, cost money, and fail randomly because the model does not return the same text twice. Record once, commit the cassette, and run CI with `read_only=True` so an unrecorded prompt fails loudly instead of silently spending money.
 
-**`03` — what changes once more than one process is involved.** A shared Redis store with an in-process tier in front of it, a size cap with LRU eviction, a TTL, namespacing by prompt version so a new template does not serve the old one's answers, and a bypass wired to a user's "regenerate" button.
+**`03` - what changes once more than one process is involved.** A shared Redis store with an in-process tier in front of it, a size cap with LRU eviction, a TTL, namespacing by prompt version so a new template does not serve the old one's answers, and a bypass wired to a user's "regenerate" button.
 
-**`04` — the two features that go beyond intercepting SDK calls.** Semantic matching for prompts that differ in wording but not in meaning, and `@cached` for caching whole pipelines including prompt construction and parsing.
+**`04` - the two features that go beyond intercepting SDK calls.** Semantic matching for prompts that differ in wording but not in meaning, and `@cached` for caching whole pipelines including prompt construction and parsing.

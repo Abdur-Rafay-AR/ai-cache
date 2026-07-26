@@ -15,7 +15,7 @@ Fixes #
 
 ## Checklist
 
-- [ ] Tests added or updated — ideally one that fails before this change and passes after
+- [ ] Tests added or updated - ideally one that fails before this change and passes after
 - [ ] `pytest` passes locally
 - [ ] `ruff check src tests` and `ruff format --check src tests` pass
 - [ ] Public API changes are reflected in the docstrings and README
