@@ -1,9 +1,11 @@
-# Python
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
+
+# Distribution / packaging
 build/
 develop-eggs/
 dist/
@@ -16,38 +18,73 @@ parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
+MANIFEST
 
 # Virtual environments
 venv/
 env/
 ENV/
+.venv/
 .venv
 
-# IDEs
+# Type checkers and linters
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.pytype/
+.pyre/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+junit*.xml
+
+# Documentation builds
+docs/_build/
+site/
+
+# IDEs and editors
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
+.project
+.pydevproject
 
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
+# Agent / assistant tooling
+.claude/
+.cursor/
+.aider*
+.continue/
 
-# Cache
+# ai-cache local state
 *.db
+*.db-shm
+*.db-wal
 *.db-journal
 .ai-cache/
+benchmarks/results/
+
+# Environment variables and secrets
+.env
+.env.*
+*.env
+!.env.example
+secrets.json
 
 # OS
 .DS_Store
 Thumbs.db
-
-# Environment variables
-*.env
+desktop.ini
