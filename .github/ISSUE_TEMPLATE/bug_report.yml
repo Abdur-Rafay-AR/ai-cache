@@ -1,0 +1,62 @@
+name: Bug report
+description: Something behaves incorrectly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The two commands below usually make the cause obvious,
+        so please include them even if you think you already know what is wrong.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest snippet that shows the problem.
+      render: python
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Please paste the output of:
+
+        ```
+        ai-cache config
+        ai-cache stats
+        python -c "import ai_cache; ai_cache.enable(); print(ai_cache.active_providers())"
+        ```
+
+        An empty provider list means nothing was patched, which is the single most
+        common cause of "caching does not work".
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `pip show ai-cache openai anthropic google-generativeai | grep -E "Name|Version"`, plus your Python and OS.
+      placeholder: "ai-cache 0.2.0, openai 1.54.0, Python 3.12.3, Ubuntu 24.04"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I ran with `ai_cache.enable(verbose=True)` and included anything relevant from the logs.
+        - label: For a "these two calls should have shared an entry" report, I included `ai-cache explain` output for both requests.
