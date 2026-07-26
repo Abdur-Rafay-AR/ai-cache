@@ -172,13 +172,24 @@ def restore_response(envelope: Any) -> Any:
 
     class_path = envelope.get("__class__", "")
     cls = _import_class(class_path)
-    if cls is not None:
+    if cls is not None and not _is_plain_container(cls):
         restored = _reconstruct(cls, data)
         if restored is not None:
             return restored
         logger.debug("Could not reconstruct %s; serving dict-like response", class_path)
 
     return _wrap(data)
+
+
+def _is_plain_container(cls: Type[Any]) -> bool:
+    """Whether ``cls`` is a builtin mapping type we should not rebuild verbatim.
+
+    A response that was already a plain ``dict`` round-trips through
+    :class:`AttrDict` instead, so that ``response.choices[0]`` keeps working on
+    a hit exactly as it did before caching was introduced. Rebuilding it as a
+    bare ``dict`` would technically be faithful and practically a regression.
+    """
+    return cls in (dict, list, tuple, set) or cls.__module__ == "builtins"
 
 
 def _reconstruct(cls: Type[Any], data: Mapping[str, Any]) -> Any:
