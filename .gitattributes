@@ -1,0 +1,20 @@
+# Normalize line endings so a checkout on Windows and one on Linux produce
+# identical files in git, and diffs never fill with whole-file rewrites.
+* text=auto eol=lf
+
+# Windows-native scripts must keep CRLF or they will not run.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary: never touch these.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.db binary
+*.whl binary
+*.gz binary
+
+# Keep generated and vendored files out of language statistics and diffs.
+examples/** linguist-documentation
