@@ -1,160 +1,127 @@
-"""
-OpenAI API interceptor
+"""OpenAI interceptor.
+
+Covers the modern client (``openai>=1.0``) for chat completions, the Responses
+API, legacy text completions, and embeddings -- sync and async variants of each
+-- plus the pre-1.0 module-level ``openai.ChatCompletion`` API.
+
+Patching targets the resource *classes* under ``openai.resources``, which is
+where the SDK actually defines ``create``. Every client instance shares those
+classes, so a single patch covers clients built before and after ``enable()``,
+including ones constructed inside third-party libraries such as LangChain or
+LlamaIndex.
+
+Any OpenAI-compatible endpoint (Azure OpenAI, Together, Groq, OpenRouter,
+vLLM, Ollama's compatibility layer) routes through the same classes and is
+therefore cached automatically.
 """
 
-import sys
-from typing import Any, Dict
-from . import BaseInterceptor
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from ..observability import logger
+from .base import BaseInterceptor
+
+__all__ = ["OpenAIInterceptor"]
+
+
+def _resolve(root: Any, path: str) -> Optional[Any]:
+    """Walk a dotted attribute path, returning ``None`` if any hop is missing.
+
+    SDKs reorganize their internals between releases; resolving defensively lets
+    one interceptor support a range of versions instead of pinning one.
+    """
+    node = root
+    for part in path.split("."):
+        node = getattr(node, part, None)
+        if node is None:
+            return None
+    return node
 
 
 class OpenAIInterceptor(BaseInterceptor):
-    """Interceptor for OpenAI API calls"""
+    """Caches OpenAI and OpenAI-compatible API calls."""
 
-    def get_provider_name(self) -> str:
-        return "openai"
+    provider = "openai"
+    module_name = "openai"
 
-    def activate(self):
-        """Patch OpenAI client methods"""
-        try:
-            import openai
-        except ImportError:
-            # OpenAI not installed, skip
-            return
+    #: ``(dotted path to the resource class, method name, is_async)``.
+    TARGETS = (
+        ("resources.chat.completions.Completions", "create", False),
+        ("resources.chat.completions.AsyncCompletions", "create", True),
+        ("resources.completions.Completions", "create", False),
+        ("resources.completions.AsyncCompletions", "create", True),
+        ("resources.embeddings.Embeddings", "create", False),
+        ("resources.embeddings.AsyncEmbeddings", "create", True),
+        ("resources.responses.Responses", "create", False),
+        ("resources.responses.AsyncResponses", "create", True),
+    )
 
-        # Store original methods
-        if hasattr(openai, "ChatCompletion"):
-            # Old OpenAI API (< 1.0.0)
-            self._patch_legacy_api(openai)
-        elif hasattr(openai, "OpenAI"):
-            # New OpenAI API (>= 1.0.0)
-            self._patch_new_api(openai)
+    def install(self) -> bool:
+        import openai
 
-    def _patch_legacy_api(self, openai):
-        """Patch legacy OpenAI API (< 1.0.0)"""
-        if hasattr(openai.ChatCompletion, "create"):
-            original_create = openai.ChatCompletion.create
-            self._original_methods["chat_completion_create"] = original_create
+        patched = 0
+        for path, method, is_async in self.TARGETS:
+            owner = _resolve(openai, path)
+            if owner is None:
+                continue
+            original = getattr(owner, method, None)
+            if original is None:
+                continue
+            wrapper = (
+                self.wrap_async(original) if is_async else self.wrap_sync(original)
+            )
+            if self.patches.apply(owner, method, wrapper):
+                patched += 1
 
-            def cached_create(*args, **kwargs):
-                # Extract model and messages
-                model = kwargs.get("model", "unknown")
-                request_data = {
-                    "messages": kwargs.get("messages", []),
-                    "temperature": kwargs.get("temperature"),
-                    "max_tokens": kwargs.get("max_tokens"),
-                    "top_p": kwargs.get("top_p"),
-                }
+        patched += self._install_legacy(openai)
 
-                # Try to get from cache
-                cached = self.cache_engine.get(
-                    self.get_provider_name(), model, request_data
+        if not patched:
+            logger.warning(
+                "The openai package is installed but no known API surface was found "
+                "(version %s). OpenAI calls will not be cached.",
+                getattr(openai, "__version__", "unknown"),
+            )
+        return patched > 0
+
+    def _install_legacy(self, openai: Any) -> int:
+        """Patch the pre-1.0 module-level API, when present.
+
+        ``openai<1.0`` exposed ``openai.ChatCompletion.create`` as a classmethod
+        with no instance argument, so those wrappers are built with
+        ``instance_aware=False``.
+        """
+        patched = 0
+        for symbol in ("ChatCompletion", "Completion", "Embedding"):
+            owner = getattr(openai, symbol, None)
+            if owner is None:
+                continue
+            for method, is_async in (("create", False), ("acreate", True)):
+                original = getattr(owner, method, None)
+                if original is None:
+                    continue
+                wrapper = (
+                    self.wrap_async(original, instance_aware=False)
+                    if is_async
+                    else self.wrap_sync(original, instance_aware=False)
                 )
-                if cached is not None:
-                    return self._reconstruct_response(cached)
+                if self.patches.apply(owner, method, wrapper):
+                    patched += 1
+        return patched
 
-                # Call original API
-                response = original_create(*args, **kwargs)
+    def extract_model(self, args: tuple, kwargs: dict, instance: Any = None) -> str:
+        model = kwargs.get("model")
+        if isinstance(model, str) and model:
+            return model
+        # Positional model is accepted by the legacy API and by some wrappers.
+        for value in args:
+            if isinstance(value, str) and value:
+                return value
+        return "unknown"
 
-                # Cache the response
-                response_dict = self._serialize_response(response)
-                self.cache_engine.set(
-                    self.get_provider_name(), model, request_data, response_dict
-                )
-
-                return response
-
-            openai.ChatCompletion.create = cached_create
-
-    def _patch_new_api(self, openai):
-        """Patch new OpenAI API (>= 1.0.0)"""
-        try:
-            original_init = openai.OpenAI.__init__
-            self._original_methods["openai_init"] = original_init
-
-            def patched_init(self, *args, **kwargs):
-                original_init(self, *args, **kwargs)
-                self._patch_client_methods(self)
-
-            openai.OpenAI.__init__ = patched_init
-
-            # Also patch existing clients if any
-            if hasattr(openai, "_default_client") and openai._default_client:
-                self._patch_client_methods(openai._default_client)
-
-        except Exception:
-            pass  # Silently fail if patching doesn't work
-
-    def _patch_client_methods(self, client):
-        """Patch methods on an OpenAI client instance"""
-        if hasattr(client, "chat") and hasattr(client.chat, "completions"):
-            original_create = client.chat.completions.create
-            self._original_methods["client_chat_create"] = original_create
-
-            def cached_create(*args, **kwargs):
-                model = kwargs.get("model", "unknown")
-                request_data = {
-                    "messages": kwargs.get("messages", []),
-                    "temperature": kwargs.get("temperature"),
-                    "max_tokens": kwargs.get("max_tokens"),
-                    "top_p": kwargs.get("top_p"),
-                }
-
-                cached = self.cache_engine.get(
-                    self.get_provider_name(), model, request_data
-                )
-                if cached is not None:
-                    return self._reconstruct_response(cached)
-
-                response = original_create(*args, **kwargs)
-                response_dict = self._serialize_response(response)
-                self.cache_engine.set(
-                    self.get_provider_name(), model, request_data, response_dict
-                )
-
-                return response
-
-            client.chat.completions.create = cached_create
-
-    def deactivate(self):
-        """Restore original OpenAI methods"""
-        try:
-            import openai
-        except ImportError:
-            return
-
-        # Restore legacy API
-        if "chat_completion_create" in self._original_methods:
-            openai.ChatCompletion.create = self._original_methods["chat_completion_create"]
-
-        # Note: Restoring new API requires more complex logic
-        # For now, we keep it simple
-        self._original_methods.clear()
-
-    def _serialize_response(self, response) -> Dict[str, Any]:
-        """Convert OpenAI response to dict for caching"""
-        if hasattr(response, "model_dump"):
-            # New API (Pydantic model)
-            return response.model_dump()
-        elif hasattr(response, "to_dict"):
-            # Legacy API
-            return response.to_dict()
-        else:
-            # Fallback: try to convert to dict
-            return dict(response)
-
-    def _reconstruct_response(self, cached_dict: Dict[str, Any]):
-        """Reconstruct OpenAI response object from cached dict"""
-        try:
-            import openai
-            
-            # Try to reconstruct proper response object
-            if hasattr(openai, "OpenAI"):
-                # New API - return dict-like object
-                # In practice, most code works with the dict representation
-                return type("CachedResponse", (), cached_dict)()
-            else:
-                # Legacy API
-                return type("CachedResponse", (), cached_dict)()
-        except Exception:
-            # Fallback to dict
-            return cached_dict
+    def extract_request(self, args: tuple, kwargs: dict, instance: Any = None) -> Dict[str, Any]:
+        request = dict(kwargs)
+        request.pop("model", None)  # Already part of the key's identity.
+        if args:
+            request["__positional__"] = list(args)
+        return request

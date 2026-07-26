@@ -1,83 +1,127 @@
-"""
-Anthropic API interceptor
+"""Anthropic interceptor.
+
+The v0.1 implementation reached for ``anthropic.Anthropic.messages.create``.
+That attribute does not exist: ``messages`` is an instance attribute built in
+``Anthropic.__init__``, not a class attribute, so the lookup raised
+``AttributeError`` -- which a bare ``except Exception: pass`` then discarded.
+Caching never activated, and nothing said so.
+
+The fix is to patch ``anthropic.resources.messages.Messages.create``, the class
+where the method is actually defined. The module layout moved between SDK
+releases (``resources.messages`` became ``resources.messages.messages``), so
+several candidate paths are probed.
+
+Also covers the token-counting endpoint, which is pure and cheap to cache, and
+the legacy text-completions API.
 """
 
-from typing import Any, Dict
-from . import BaseInterceptor
+from __future__ import annotations
+
+from typing import Any, Dict, Optional
+
+from ..observability import logger
+from .base import BaseInterceptor
+
+__all__ = ["AnthropicInterceptor"]
+
+
+def _resolve(root: Any, path: str) -> Optional[Any]:
+    node = root
+    for part in path.split("."):
+        node = getattr(node, part, None)
+        if node is None:
+            return None
+    return node
 
 
 class AnthropicInterceptor(BaseInterceptor):
-    """Interceptor for Anthropic (Claude) API calls"""
+    """Caches Anthropic Messages API calls."""
 
-    def get_provider_name(self) -> str:
-        return "anthropic"
+    provider = "anthropic"
+    module_name = "anthropic"
 
-    def activate(self):
-        """Patch Anthropic client methods"""
-        try:
-            import anthropic
-        except ImportError:
-            # Anthropic not installed, skip
-            return
+    #: Ordered candidates per logical target; the first that resolves wins, so
+    #: one interceptor spans several SDK layouts without version pinning.
+    TARGETS = (
+        (
+            ("resources.messages.messages.Messages", "resources.messages.Messages"),
+            "create",
+            False,
+        ),
+        (
+            (
+                "resources.messages.messages.AsyncMessages",
+                "resources.messages.AsyncMessages",
+            ),
+            "create",
+            True,
+        ),
+        (
+            ("resources.messages.messages.Messages", "resources.messages.Messages"),
+            "count_tokens",
+            False,
+        ),
+        (
+            (
+                "resources.messages.messages.AsyncMessages",
+                "resources.messages.AsyncMessages",
+            ),
+            "count_tokens",
+            True,
+        ),
+        (("resources.completions.Completions",), "create", False),
+        (("resources.completions.AsyncCompletions",), "create", True),
+    )
 
-        try:
-            # Patch the Messages.create method
-            original_create = anthropic.Anthropic.messages.create
-            self._original_methods["messages_create"] = original_create
+    def install(self) -> bool:
+        import anthropic
 
-            cache_engine = self.cache_engine
-            provider_name = self.get_provider_name()
-            serialize_fn = self._serialize_response
-            reconstruct_fn = self._reconstruct_response
+        patched = 0
+        seen: set = set()
+        for paths, method, is_async in self.TARGETS:
+            owner = next(
+                (o for o in (_resolve(anthropic, p) for p in paths) if o is not None), None
+            )
+            if owner is None:
+                continue
+            identity = (id(owner), method)
+            if identity in seen:
+                continue
+            seen.add(identity)
 
-            def cached_create(self, *args, **kwargs):
-                model = kwargs.get("model", "unknown")
-                request_data = {
-                    "messages": kwargs.get("messages", []),
-                    "max_tokens": kwargs.get("max_tokens"),
-                    "temperature": kwargs.get("temperature"),
-                    "system": kwargs.get("system"),
-                }
+            original = getattr(owner, method, None)
+            if original is None:
+                continue
+            wrapper = self.wrap_async(original) if is_async else self.wrap_sync(original)
+            if self.patches.apply(owner, method, wrapper):
+                patched += 1
 
-                cached = cache_engine.get(provider_name, model, request_data)
-                if cached is not None:
-                    return reconstruct_fn(cached)
+        if not patched:
+            logger.warning(
+                "The anthropic package is installed but its Messages resource was not "
+                "found (version %s). Anthropic calls will not be cached.",
+                getattr(anthropic, "__version__", "unknown"),
+            )
+        return patched > 0
 
-                response = original_create(self, *args, **kwargs)
-                response_dict = serialize_fn(response)
-                cache_engine.set(provider_name, model, request_data, response_dict)
+    def extract_model(self, args: tuple, kwargs: dict, instance: Any = None) -> str:
+        model = kwargs.get("model")
+        if isinstance(model, str) and model:
+            return model
+        for value in args:
+            if isinstance(value, str) and value:
+                return value
+        return "unknown"
 
-                return response
+    def extract_request(self, args: tuple, kwargs: dict, instance: Any = None) -> Dict[str, Any]:
+        request = dict(kwargs)
+        request.pop("model", None)
+        if args:
+            request["__positional__"] = list(args)
+        return request
 
-            # Monkey patch the create method
-            anthropic.resources.messages.Messages.create = cached_create
-
-        except Exception:
-            pass  # Silently fail if structure is different
-
-    def deactivate(self):
-        """Restore original Anthropic methods"""
-        try:
-            import anthropic
-        except ImportError:
-            return
-
-        if "messages_create" in self._original_methods:
-            anthropic.resources.messages.Messages.create = self._original_methods[
-                "messages_create"
-            ]
-
-        self._original_methods.clear()
-
-    def _serialize_response(self, response) -> Dict[str, Any]:
-        """Convert Anthropic response to dict for caching"""
-        if hasattr(response, "model_dump"):
-            return response.model_dump()
-        elif hasattr(response, "to_dict"):
-            return response.to_dict()
-        else:
-            return dict(response)
-
-    def _reconstruct_response(self, cached_dict: Dict[str, Any]):
-        """Reconstruct Anthropic response object from cached dict"""
-        return type("CachedResponse", (), cached_dict)()
+    @staticmethod
+    def is_streaming(kwargs: dict) -> bool:
+        # The SDK also exposes ``client.messages.stream(...)``, a context manager
+        # that sets stream=True internally; both paths land here.
+        return bool(kwargs.get("stream", False))
