@@ -4,45 +4,85 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-cache"
-version = "0.1.1"
-description = "Lightweight automatic caching for LLM API responses"
+version = "0.2.0"
+description = "Transparent, cost-aware caching for LLM API responses. Cut spend and latency on repeated OpenAI, Anthropic, and Gemini calls without changing your code."
 readme = "README.md"
 requires-python = ">=3.8"
-license = {text = "MIT"}
-authors = [
-    {name = "Abdur Rafay", email = "abdurrafay432007@gmail.com"}
+license = { text = "MIT" }
+authors = [{ name = "Abdur Rafay", email = "abdurrafay432007@gmail.com" }]
+maintainers = [{ name = "Abdur Rafay", email = "abdurrafay432007@gmail.com" }]
+keywords = [
+    "llm",
+    "cache",
+    "caching",
+    "openai",
+    "anthropic",
+    "claude",
+    "gemini",
+    "gpt",
+    "ai",
+    "api",
+    "cost-optimization",
+    "llmops",
+    "prompt-engineering",
+    "semantic-cache",
+    "memoization",
 ]
-keywords = ["llm", "cache", "openai", "anthropic", "gemini", "ai", "api"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
 ]
+
+# The library itself runs on the standard library alone. Everything below is
+# opt-in, so `pip install ai-cache` never pulls a provider SDK into your
+# environment or fights with the versions you already pin.
 dependencies = []
 
 [project.optional-dependencies]
+redis = ["redis>=4.2"]
+semantic = ["sentence-transformers>=2.2"]
+openai = ["openai>=1.0"]
+anthropic = ["anthropic>=0.18"]
+gemini = ["google-generativeai>=0.4"]
+all = ["redis>=4.2", "sentence-transformers>=2.2"]
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
+    "pytest-asyncio>=0.21",
     "black>=23.0",
     "ruff>=0.1.0",
+    "mypy>=1.0",
 ]
 
+[project.scripts]
+ai-cache = "ai_cache.cli:main"
+
 [project.urls]
-Homepage = "https://github.com/Abdur-Rafay-AR/ai-cache"  
-Repository = "https://github.com/Abdur-Rafay-AR/ai-cache"  
-Issues = "https://github.com/Abdur-Rafay-AR/ai-cache/issues"  
+Homepage = "https://github.com/Abdur-Rafay-AR/ai-cache"
+Repository = "https://github.com/Abdur-Rafay-AR/ai-cache"
+Documentation = "https://github.com/Abdur-Rafay-AR/ai-cache#readme"
+Issues = "https://github.com/Abdur-Rafay-AR/ai-cache/issues"
+Changelog = "https://github.com/Abdur-Rafay-AR/ai-cache/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ai_cache = ["py.typed"]
 
 [tool.black]
 line-length = 100
@@ -51,3 +91,44 @@ target-version = ["py38"]
 [tool.ruff]
 line-length = 100
 target-version = "py38"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "C4", "SIM", "RUF"]
+ignore = [
+    # The library deliberately catches broad exceptions from provider SDKs so a
+    # cache problem degrades to a miss rather than breaking the caller's call.
+    "B904",
+    # Docstrings explaining rationale are worth the extra width.
+    "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["SIM117"]
+
+[tool.mypy]
+python_version = "3.8"
+warn_unused_configs = true
+ignore_missing_imports = true
+check_untyped_defs = true
+files = ["src/ai_cache"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "slow: tests that take more than a second",
+    "integration: tests that require a provider SDK to be installed",
+]
+
+[tool.coverage.run]
+source = ["ai_cache"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
