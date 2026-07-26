@@ -338,16 +338,29 @@ class BaseInterceptor(ABC):
 
     # ------------------------------------------------------------ call logic
 
+    @staticmethod
+    def _copy_metadata(wrapper: Callable, original: Callable) -> Callable:
+        """Apply ``functools.wraps`` without letting it abort an install.
+
+        ``wraps`` raises on callables whose ``__name__`` is not a string --
+        proxies and other exotic objects SDKs sometimes expose. Losing the
+        cosmetic metadata is an acceptable outcome; losing caching for an
+        entire provider because of it is not.
+        """
+        try:
+            return functools.wraps(original)(wrapper)
+        except (AttributeError, TypeError):
+            return wrapper
+
     def wrap_sync(self, original: Callable, instance_aware: bool = True) -> Callable:
         """Build the cached replacement for a synchronous SDK method."""
 
-        @functools.wraps(original)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             instance = args[0] if instance_aware and args else None
             call_args = args[1:] if instance_aware and args else args
             return self._dispatch_sync(original, instance, args, call_args, kwargs)
 
-        return wrapper
+        return self._copy_metadata(wrapper, original)
 
     def _dispatch_sync(
         self,
@@ -357,20 +370,22 @@ class BaseInterceptor(ABC):
         call_args: tuple,
         kwargs: dict,
     ) -> Any:
-        try:
-            model = self.extract_model(call_args, kwargs, instance)
-            request = self.extract_request(call_args, kwargs, instance)
-        except Exception as exc:
-            # If we cannot understand the call, pass it straight through. A
-            # cache that cannot key a request must not block it.
-            logger.debug("Cannot key %s call (%s); passing through", self.provider, exc)
-            return original(*full_args, **kwargs)
-
         streaming = self.is_streaming(kwargs)
         if streaming and not self.engine.config.cache_streaming:
             return original(*full_args, **kwargs)
 
-        key = self.engine.build_key(self.provider, model, request)
+        # Reading the request and deriving its key must both be inside the
+        # guard: canonicalization is where unkeyable arguments (generators,
+        # unserializable objects) are detected, and a cache that cannot key a
+        # request must pass it through rather than block it.
+        try:
+            model = self.extract_model(call_args, kwargs, instance)
+            request = self.extract_request(call_args, kwargs, instance)
+            key = self.engine.build_key(self.provider, model, request)
+        except Exception as exc:
+            logger.debug("Cannot key %s call (%s); passing through", self.provider, exc)
+            return original(*full_args, **kwargs)
+
         result = self.engine.lookup(self.provider, model, request, key=key)
 
         if result:
@@ -396,23 +411,22 @@ class BaseInterceptor(ABC):
     def wrap_async(self, original: Callable, instance_aware: bool = True) -> Callable:
         """Build the cached replacement for an ``async def`` SDK method."""
 
-        @functools.wraps(original)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
             instance = args[0] if instance_aware and args else None
             call_args = args[1:] if instance_aware and args else args
-
-            try:
-                model = self.extract_model(call_args, kwargs, instance)
-                request = self.extract_request(call_args, kwargs, instance)
-            except Exception as exc:
-                logger.debug("Cannot key %s call (%s); passing through", self.provider, exc)
-                return await original(*args, **kwargs)
 
             streaming = self.is_streaming(kwargs)
             if streaming and not self.engine.config.cache_streaming:
                 return await original(*args, **kwargs)
 
-            key = self.engine.build_key(self.provider, model, request)
+            try:
+                model = self.extract_model(call_args, kwargs, instance)
+                request = self.extract_request(call_args, kwargs, instance)
+                key = self.engine.build_key(self.provider, model, request)
+            except Exception as exc:
+                logger.debug("Cannot key %s call (%s); passing through", self.provider, exc)
+                return await original(*args, **kwargs)
+
             result = self.engine.lookup(self.provider, model, request, key=key)
 
             if result:
@@ -435,7 +449,7 @@ class BaseInterceptor(ABC):
             self.engine.store(self.provider, model, request, response, key=key)
             return response
 
-        return wrapper
+        return self._copy_metadata(wrapper, original)
 
     def _store_stream(
         self, model: str, request: Dict[str, Any], chunks: List[Any], key: str

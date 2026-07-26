@@ -17,6 +17,7 @@ therefore cached automatically.
 
 from __future__ import annotations
 
+import inspect
 from typing import Any, Dict, List, Optional
 
 from ..observability import logger
@@ -85,16 +86,28 @@ class OpenAIInterceptor(BaseInterceptor):
         return patched > 0
 
     def _install_legacy(self, openai: Any) -> int:
-        """Patch the pre-1.0 module-level API, when present.
+        """Patch the pre-1.0 module-level API, when genuinely present.
 
         ``openai<1.0`` exposed ``openai.ChatCompletion.create`` as a classmethod
         with no instance argument, so those wrappers are built with
         ``instance_aware=False``.
+
+        Detecting it needs care. openai>=1.0 still answers
+        ``openai.ChatCompletion`` -- with an ``APIRemovedInV1Proxy`` whose
+        ``__getattr__`` returns another proxy for *any* name, so a naive
+        ``getattr(owner, "create", None)`` looks like a hit on every modern
+        install. Patching that proxy would both fail and suppress the helpful
+        "this API was removed in v1" error the SDK raises on use. Two guards:
+        the modern resource namespace must be absent, and the symbol must be an
+        actual class rather than a proxy instance.
         """
+        if getattr(openai, "resources", None) is not None:
+            return 0
+
         patched = 0
         for symbol in ("ChatCompletion", "Completion", "Embedding"):
             owner = getattr(openai, symbol, None)
-            if owner is None:
+            if owner is None or not inspect.isclass(owner):
                 continue
             for method, is_async in (("create", False), ("acreate", True)):
                 original = getattr(owner, method, None)

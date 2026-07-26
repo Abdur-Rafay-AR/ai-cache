@@ -41,7 +41,24 @@ class AttrDict(Dict[str, Any]):
 
     ``response.choices[0].message.content`` and ``response["choices"][0]``
     both work, because nested mappings and sequences are wrapped on the way out.
+
+    Stored keys deliberately shadow ``dict``'s own methods. A response
+    containing an ``items``, ``keys``, or ``get`` field is not hypothetical --
+    list-style endpoints return exactly that -- and returning a bound method
+    where the caller asked for their data would be a silent wrong answer. Use
+    item access (``entry["items"]``) or the ``dict`` methods on a plain copy
+    when you need the method instead.
     """
+
+    def __getattribute__(self, name: str) -> Any:
+        # Only public names can be shadowed; dunder and private lookups must
+        # keep resolving normally or the object stops behaving like a dict.
+        if not name.startswith("_"):
+            try:
+                return _wrap(dict.__getitem__(self, name))
+            except KeyError:
+                pass
+        return object.__getattribute__(self, name)
 
     def __getattr__(self, item: str) -> Any:
         try:
