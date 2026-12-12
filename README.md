@@ -7,6 +7,7 @@
 Add one line. Every repeated call your process makes to OpenAI, Anthropic, or Google Gemini
 is served from a local cache in microseconds instead of being re-billed and re-waited-on.
 
+[![PyPI Downloads](https://static.pepy.tech/personalized-badge/ai-cache?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/ai-cache)
 [![CI](https://github.com/Abdur-Rafay-AR/ai-cache/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdur-Rafay-AR/ai-cache/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ai-cache.svg)](https://pypi.org/project/ai-cache/)
 [![Python](https://img.shields.io/pypi/pyversions/ai-cache.svg)](https://pypi.org/project/ai-cache/)
