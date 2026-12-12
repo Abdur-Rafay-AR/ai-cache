@@ -33,6 +33,12 @@ jobs:
           - { os: windows-latest, python-version: "3.11" }
           # macOS runners are arm64 and have no Python 3.8 build.
           - { os: macos-latest, python-version: "3.8" }
+          # ubuntu-latest (26.04) dropped prebuilt Python 3.8 and 3.9; run those on 24.04 below.
+          - { os: ubuntu-latest, python-version: "3.8" }
+          - { os: ubuntu-latest, python-version: "3.9" }
+        include:
+          - { os: ubuntu-24.04, python-version: "3.8" }
+          - { os: ubuntu-24.04, python-version: "3.9" }
 
     steps:
       - uses: actions/checkout@v4
